@@ -1,5 +1,5 @@
 <template>
-  <div class="flow">
+  <div class="flow-box"><div class="flow">
     <svg class="lines" viewBox="0 0 100 100" preserveAspectRatio="none">
       <line
         v-for="n in nodes"
@@ -24,6 +24,7 @@
       <div v-if="n.sub" class="sub">{{ n.sub }}</div>
     </div>
   </div>
+</div>
 </template>
 
 <script setup>
@@ -82,7 +83,9 @@ const nodes = computed(() => {
 </script>
 
 <style scoped>
-.flow { position: relative; width: 100%; max-width: 520px; aspect-ratio: 1 / 1.35; margin: 0 auto 16px; }
+.flow-box { position: relative; width: 100%; max-width: 520px; margin: 0 auto 8px; }
+.flow-box::before { content: ""; display: block; padding-bottom: 135%; }
+.flow { position: absolute; inset: 0; }
 .lines { position: absolute; inset: 0; width: 100%; height: 100%; }
 .wire { stroke: var(--mlt-line); stroke-width: 3; }
 .wire.in, .wire.out { stroke-width: 4; }
