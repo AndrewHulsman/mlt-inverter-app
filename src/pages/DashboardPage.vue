@@ -1,5 +1,5 @@
 <template>
-  <q-page class="q-pa-sm column q-gutter-y-sm" style="max-width: 640px; margin: 0 auto">
+  <q-page class="q-pa-sm q-gutter-y-sm" style="max-width: 640px; margin: 0 auto">
     <q-banner v-if="store.liveError" dense rounded class="bg-grey-10 text-white">
       <template #avatar><q-icon name="warning" color="warning" /></template>
       {{ store.liveError }}

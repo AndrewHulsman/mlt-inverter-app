@@ -1,5 +1,5 @@
 :root { --mlt-red: #e53935; --mlt-tile: #1c1c1c; --mlt-line: #3a3a3a; }
 body { background: #000; color: #eee; }
-.mlt-card { background: #141414; border: 1px solid #262626; border-radius: 14px; }
+.mlt-card { background: #141414; border: 1px solid #262626; border-radius: 14px; flex-shrink: 0; }
 .text-dim { color: #9e9e9e; }
 .mono { font-variant-numeric: tabular-nums; }
