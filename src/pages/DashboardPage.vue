@@ -14,7 +14,7 @@
           <div class="q-mt-sm">Connecting to the inverter…</div>
         </div>
       </div>
-      <PowerFlow v-else :live="store.live" />
+      <PowerFlow v-else :live="store.live" :solar="store.solar" />
     </div>
 
     <!-- status chips -->
@@ -137,7 +137,7 @@ const stats = computed(() => {
   return [
     { icon: 'settings_power', label: 'Mode', value: l.inverter.mode || '—' },
     { icon: 'battery_charging_full', label: 'Charge stage', value: l.battery.stage || '—' },
-    { icon: 'electric_meter', label: 'Grid', value: l.source.ok ? `${l.source.voltage ?? '—'} V · ${l.source.hz ?? '—'} Hz` : 'Not OK' },
+    { icon: 'electrical_services', label: l.source.type === 'Generator' ? 'Generator' : 'City power', value: l.source.ok ? `${l.source.voltage ?? '—'} V · ${l.source.hz ?? '—'} Hz` : 'Not OK' },
     { icon: 'thermostat', label: 'Heatsink', value: l.inverter.heatsinkC !== null ? `${l.inverter.heatsinkC} °C` : '—' },
     { icon: 'battery_std', label: `Battery (${l.battery.bms || 'BMS'})`, value: `${l.battery.voltage ?? '—'} V · ${l.battery.amps ?? '—'} A` },
     { icon: 'info', label: 'Battery status', value: l.battery.status || '—' },

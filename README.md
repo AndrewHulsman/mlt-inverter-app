@@ -16,9 +16,11 @@ wss://mlt.gotdns.org:50001 (login, device list)  +  :50111 (live values, logs)  
 The MLT portal has no REST API; everything goes over two WebSockets (see `docs/MLT-PROTOCOL.md`).
 
 ## Screens
-* **Power flow**: grid/generator, inverter (mode), house load, battery (SoC, kW), solar (hidden when the unit has no solar),
-  external CT. Animated red arrows show the direction of flow. Auto-refresh every 15 s while the app is visible.
-* **Status**: mode, battery charge stage, grid V/Hz, heatsink temperature, BMS voltage/current, battery status.
+* **Power flow**: city power (Eskom/mains kW, V, Hz, plus the external meter-clamp reading), inverter (mode),
+  house load, battery (SoC, kW), and a Solar tile linked to the battery (Victron SmartSolar; shows "Waiting for
+  Victron reader" until the Raspberry Pi is set up). Animated red arrows show the direction of flow.
+  Auto-refresh every 15 s while the app is visible.
+* **Status**: mode, battery charge stage, city power V/Hz, heatsink temperature, BMS voltage/current, battery status.
 * **kWh chart**: Day (hourly) / Week / Month (daily) / Year (monthly) with `<` `>` navigation.
 * **Power & battery** (Day view): load, grid, battery kW and battery % over the day (10-minute log).
 

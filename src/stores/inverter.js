@@ -19,6 +19,9 @@ export const useInverterStore = defineStore('inverter', {
     energyError: '',
     history: null,
     historyLoading: false,
+    // Victron SmartSolar MPPT readings from the Pi Bluetooth reader.
+    // Null until that reader is set up. Expected shape: { kw, todayKwh, stage }.
+    solar: null,
   }),
 
   getters: {
