@@ -1,0 +1,24 @@
+.DS_Store
+.thumbs.db
+node_modules
+/dist
+/.quasar
+/src-capacitor
+/src-cordova
+/quasar.config.*.temporary.compiled*
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.idea/workspace.xml
+.idea/tasks.xml
+.idea/shelf
+*.iml
+.vscode/*
+!.vscode/extensions.json
+
+# local config / secrets
+.env
+.env.*
+!.env.example
+supabase/.temp
+supabase/.branches

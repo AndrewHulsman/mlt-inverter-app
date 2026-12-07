@@ -1,0 +1,30 @@
+{
+  "name": "mlt-inverter-app",
+  "version": "0.1.0",
+  "description": "Live data from my APEX PowerStar 10H inverter (MLT portal), as an installable PWA.",
+  "productName": "Apex Inverter",
+  "author": "Andrew Hulsman",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "dev": "quasar dev -m pwa",
+    "build": "quasar build -m pwa",
+    "postinstall": "quasar prepare --silent"
+  },
+  "dependencies": {
+    "@quasar/extras": "^2.1.0",
+    "pinia": "^4.0.2",
+    "quasar": "^2.35.5",
+    "vue": "^3.5.22",
+    "vue-router": "^5.0.6"
+  },
+  "devDependencies": {
+    "@quasar/app-vite": "^3.10.4",
+    "autoprefixer": "^10.4.27",
+    "postcss": "^8.5.8"
+  },
+  "engines": {
+    "node": "^22.22.0 || ^24 || >=26",
+    "npm": ">=10"
+  }
+}
