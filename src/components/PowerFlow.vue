@@ -5,7 +5,7 @@
         v-for="w in wires"
         :key="'l' + w.key"
         :x1="w.x1" :y1="w.y1" :x2="w.x2" :y2="w.y2"
-        :class="['wire', w.flow > 0 ? 'in' : w.flow < 0 ? 'out' : 'idle']"
+        :class="['wire', w.flow ? 'in' : 'idle']"
         vector-effect="non-scaling-stroke"
       />
     </svg>
@@ -116,6 +116,13 @@ const nodes = computed(() => {
   ]
 })
 
+// Draw each active wire from the source of power to its destination and always
+// use the forward dash animation (same as City power → Inverter). Flipping the
+// endpoints is how a reversed flow (export, battery discharge) is shown.
+function wire(key, from, to, active) {
+  return { key, x1: from.x, y1: from.y, x2: to.x, y2: to.y, flow: active ? 1 : 0 }
+}
+
 const wires = computed(() => {
   const l = props.live
   if (!l) return []
@@ -123,14 +130,17 @@ const wires = computed(() => {
   const bat = l.battery || {}
   const solar = props.solar
   const srcFlow = src.direction === 'towards load' ? 1 : src.direction === 'towards src' ? -1 : (src.kw ?? 0) > 0.05 ? 1 : (src.kw ?? 0) < -0.05 ? -1 : 0
-  const batFlow = bat.charging ? -1 : (bat.kw ?? 0) > 0.02 ? 1 : 0
+  const batKw = Math.abs(bat.kw ?? 0)
   const solarKw = solar?.kw
-  const solarFlow = solarKw !== null && solarKw !== undefined && solarKw > 0 ? 1 : 0
   return [
-    { key: 'city-inv', x1: POS.city.x, y1: POS.city.y, x2: POS.inv.x, y2: POS.inv.y, flow: srcFlow },
-    { key: 'inv-house', x1: POS.inv.x, y1: POS.inv.y, x2: POS.house.x, y2: POS.house.y, flow: (l.load?.kw ?? 0) > 0 ? -1 : 0 },
-    { key: 'inv-bat', x1: POS.inv.x, y1: POS.inv.y, x2: POS.battery.x, y2: POS.battery.y, flow: batFlow },
-    { key: 'solar-bat', x1: POS.solar.x, y1: POS.solar.y, x2: POS.battery.x, y2: POS.battery.y, flow: solarFlow },
+    srcFlow < 0
+      ? wire('city-inv', POS.inv, POS.city, true)   // exporting: inverter → city
+      : wire('city-inv', POS.city, POS.inv, srcFlow > 0),
+    wire('inv-house', POS.inv, POS.house, (l.load?.kw ?? 0) > 0),
+    batKw > 0.02
+      ? (bat.charging ? wire('inv-bat', POS.inv, POS.battery, true) : wire('inv-bat', POS.battery, POS.inv, true))
+      : wire('inv-bat', POS.inv, POS.battery, false),
+    wire('solar-bat', POS.solar, POS.battery, solarKw !== null && solarKw !== undefined && solarKw > 0),
   ]
 })
 </script>
@@ -141,9 +151,7 @@ const wires = computed(() => {
 .flow { position: absolute; inset: 0; }
 .lines { position: absolute; inset: 0; width: 100%; height: 100%; }
 .wire { stroke: var(--mlt-line); stroke-width: 3; }
-.wire.in, .wire.out { stroke-width: 4; stroke: var(--mlt-red); stroke-dasharray: 8 8; }
-.wire.in { animation: flow 0.9s linear infinite; }
-.wire.out { animation: flow 0.9s linear infinite reverse; }
+.wire.in { stroke-width: 4; stroke: var(--mlt-red); stroke-dasharray: 8 8; animation: flow 0.9s linear infinite; }
 @keyframes flow { from { stroke-dashoffset: 16; } to { stroke-dashoffset: 0; } }
 .tile {
   position: absolute; transform: translate(-50%, -50%);
