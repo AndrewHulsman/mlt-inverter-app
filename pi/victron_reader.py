@@ -144,6 +144,8 @@ async def main():
     token = read_secret(TOKEN_FILE)
     log.info("reader starting")
     backoff = 30
+    stuck_since = None  # wall time when the adapter's RX counter last changed
+    stuck_rx = None
     while True:
         reader = Reader(key)
         try:
@@ -160,14 +162,21 @@ async def main():
             continue
 
         started = time.monotonic()
-        last_rx = hci_rx_events()
-        last_rx_change = time.monotonic()
+        rx0 = hci_rx_events()
+        if rx0 is None or stuck_rx is None or rx0 != stuck_rx or stuck_since is None:
+            stuck_rx = rx0
+            stuck_since = time.time()
         scan_started_wall = time.time()
         try:
             # give the first scan a moment to collect broadcasts
             await asyncio.sleep(20)
             while True:
                 age = time.monotonic() - reader.latest_at if reader.latest else None
+                rx_now = hci_rx_events()
+                if rx_now is None or stuck_rx is None or rx_now != stuck_rx:
+                    stuck_rx = rx_now
+                    stuck_since = time.time()
+                adapter_stuck = rx_now is not None and time.time() - stuck_since > 300
                 if reader.latest and age <= SILENT_AFTER:
                     p = reader.latest
                     body = {
@@ -181,6 +190,9 @@ async def main():
                         "charger_error": p.get("charger_error"),
                         "rssi": reader.latest_rssi,
                     }
+                elif adapter_stuck:
+                    body = {"status": "error", "sampled_at": now_iso(),
+                            "note": "Bluetooth adapter stopped receiving; restarting the Pi (sudo reboot) should fix it"}
                 else:
                     note = "no broadcast from charger" if not reader.latest else f"last broadcast {int(age)} s ago"
                     if reader.decrypt_errors and not reader.latest:
@@ -196,24 +208,16 @@ async def main():
                              body["battery_charging_current"], body["charge_state"], body["charger_error"],
                              body["rssi"], res)
                 else:
-                    log.info("posted silent (%s) -> %s", body["note"], res)
+                    log.info("posted %s (%s) -> %s", body["status"], body.get("note"), res)
 
                 await asyncio.sleep(POST_EVERY)
 
                 # Watchdog: the Pi 3 Bluetooth controller can hang (kernel logs
                 # "hci0: command ... tx timeout"). Then it stops receiving anything,
                 # and hciconfig's RX event counter stops increasing.
-                rx = hci_rx_events()
-                if rx is None or last_rx is None or rx != last_rx:
-                    last_rx = rx
-                    last_rx_change = time.monotonic()
-                stuck_for = time.monotonic() - last_rx_change
-                if stuck_for > 300 and time.time() - boot_time() > 180:
+                if adapter_stuck:
                     note = "Bluetooth adapter stopped receiving; restarting the Pi (sudo reboot) should fix it"
-                    if time.monotonic() - getattr(main, "_last_stuck_post", -1e9) > 240 or not hasattr(main, "_last_stuck_post"):
-                        main._last_stuck_post = time.monotonic()
-                        res = await asyncio.to_thread(post, {"status": "error", "sampled_at": now_iso(), "note": note}, token)
-                        log.error("%s -> posted error %s", note, res)
+                    log.error("%s; restarting scan", note)
                     # try restarting the scan; harmless if it does not help
                     break
                 if time.monotonic() - started > SCAN_RESTART_EVERY:
