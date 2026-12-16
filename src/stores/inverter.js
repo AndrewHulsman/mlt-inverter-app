@@ -4,6 +4,28 @@ import { api, AuthError } from '@/services/api.js'
 const pad = (n) => String(n).padStart(2, '0')
 const ymd = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
 
+const SOLAR_STALE_MS = 10 * 60 * 1000
+const STAGE_NAMES = { bulk: 'Bulk', absorption: 'Absorption', float: 'Float', off: 'Off', external_control: 'External control', fault: 'Fault' }
+
+// Turns the mlt-proxy solar response into what the Solar tile shows.
+// Never shows numbers older than 10 minutes.
+function solarView(res, fetchedAt) {
+  const waiting = (message, state = 'waiting') => ({ kw: null, todayKwh: null, stage: '', state, message })
+  if (!res || !res.latest) return waiting('Waiting for Victron reader')
+  const sinceFetch = fetchedAt ? Math.max(0, Date.now() - fetchedAt) : 0
+  const latestAge = (res.latest.ageSeconds ?? 1e9) * 1000 + sinceFetch
+  if (latestAge > SOLAR_STALE_MS) return waiting('Solar data stale', 'stale')
+  const r = res.reading
+  const readingAge = r ? (r.ageSeconds ?? 1e9) * 1000 + sinceFetch : Infinity
+  if (res.latest.status === 'ok' && r && readingAge <= SOLAR_STALE_MS) {
+    const cs = r.chargeState || ''
+    const stage = STAGE_NAMES[cs] || (cs ? cs.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase()) : '')
+    return { kw: r.kw, todayKwh: r.todayKwh, stage, state: 'live', message: '', recordedAt: r.recordedAt }
+  }
+  if (res.latest.status === 'error') return waiting('Victron reader problem', 'stale')
+  return waiting('Charger not broadcasting', 'night')
+}
+
 export const useInverterStore = defineStore('inverter', {
   state: () => ({
     live: null,
@@ -19,12 +41,18 @@ export const useInverterStore = defineStore('inverter', {
     energyError: '',
     history: null,
     historyLoading: false,
-    // Victron SmartSolar MPPT readings from the Pi Bluetooth reader.
-    // Null until that reader is set up. Expected shape: { kw, todayKwh, stage }.
-    solar: null,
+    // Victron SmartSolar MPPT readings from the Pi Bluetooth reader (via mlt-proxy action=solar).
+    // solarRaw is the last response; solarFetchedAt is when it arrived (ms). See getter solar.
+    solarRaw: null,
+    solarFetchedAt: null,
+    solarClock: 0, // bumped on every poll so the getter re-checks staleness
   }),
 
   getters: {
+    solar(state) {
+      void state.solarClock
+      return solarView(state.solarRaw, state.solarFetchedAt)
+    },
     periodLabel(state) {
       const d = new Date(state.anchor + 'T00:00:00')
       if (state.period === 'day') return d.toLocaleDateString('en-ZA', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })
@@ -60,6 +88,23 @@ export const useInverterStore = defineStore('inverter', {
         this.handleError(e, 'liveError')
       } finally {
         this.liveLoading = false
+      }
+    },
+
+    async loadSolar() {
+      if (this._solarLoading) return
+      this._solarLoading = true
+      try {
+        const res = await api({ action: 'solar' }, { timeoutMs: 20000 })
+        this.solarRaw = res
+        this.solarFetchedAt = Date.now()
+      } catch (e) {
+        if (e instanceof AuthError) this.needsToken = true
+        // otherwise keep the last response; the getter marks it stale once it is old
+        if (!this.solarRaw) this.solarRaw = { latest: null }
+      } finally {
+        this._solarLoading = false
+        this.solarClock++
       }
     },
 

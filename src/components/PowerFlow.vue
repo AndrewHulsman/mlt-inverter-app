@@ -38,8 +38,8 @@ import { computed } from 'vue'
 
 const props = defineProps({
   live: { type: Object, default: null },
-  // Victron SmartSolar readings from the store. Null until the Pi reader is online.
-  // Expected shape: { kw, todayKwh, stage }
+  // Victron SmartSolar readings from the store (Raspberry Pi Bluetooth reader via Supabase).
+  // Null until loaded. Shape: { kw, todayKwh, stage, state: 'live' | 'night' | 'stale' | 'waiting', message }
   solar: { type: Object, default: null },
 })
 
@@ -71,7 +71,10 @@ const nodes = computed(() => {
   const bat = l.battery || {}
   const ct = l.extCt || {}
   const solar = props.solar
-  const hasSolar = solar && solar.kw !== null && solar.kw !== undefined
+  const hasSolar = solar && solar.state === 'live' && solar.kw !== null && solar.kw !== undefined
+  const solarWaiting = solar && solar.state && solar.state !== 'live'
+    ? (solar.message || 'Waiting for Victron reader')
+    : 'Waiting for Victron reader'
   const cityLabel = src.type === 'Generator' ? 'Generator' : 'City power'
 
   return [
@@ -101,7 +104,7 @@ const nodes = computed(() => {
       unit: 'kW',
       sub: hasSolar
         ? [solar.todayKwh != null ? `${fmt(solar.todayKwh)} kWh today` : '', solar.stage].filter(Boolean).join(' · ')
-        : 'Waiting for Victron reader',
+        : solarWaiting,
       wrapSub: !hasSolar,
       muted: !hasSolar,
     },
@@ -140,7 +143,7 @@ const wires = computed(() => {
     batKw > 0.02
       ? (bat.charging ? wire('inv-bat', POS.inv, POS.battery, true) : wire('inv-bat', POS.battery, POS.inv, true))
       : wire('inv-bat', POS.inv, POS.battery, false),
-    wire('solar-bat', POS.solar, POS.battery, solarKw !== null && solarKw !== undefined && solarKw > 0),
+    wire('solar-bat', POS.solar, POS.battery, (!solar || !solar.state || solar.state === 'live') && solarKw !== null && solarKw !== undefined && solarKw > 0),
   ]
 })
 </script>

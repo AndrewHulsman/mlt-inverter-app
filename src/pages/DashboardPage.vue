@@ -153,11 +153,15 @@ const barSeries = computed(() => {
 
 let timer = null
 function tick() {
-  if (document.visibilityState === 'visible') store.loadLive()
+  if (document.visibilityState === 'visible') {
+    store.loadLive()
+    store.loadSolar()
+  }
 }
 function start() {
   if (!getToken()) return
   store.loadLive()
+  store.loadSolar()
   store.loadDevice()
   store.loadEnergy()
   clearInterval(timer)

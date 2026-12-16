@@ -315,6 +315,43 @@ Deno.serve(async (req) => {
     }
     const u = new URL(req.url);
     const action = u.searchParams.get("action") ?? "live";
+    if (action === "solar") {
+      // Latest Victron SmartSolar reading posted by the Raspberry Pi reader (see solar-ingest).
+      const sql = postgres(Deno.env.get("SUPABASE_DB_URL")!, { max: 1, prepare: false });
+      try {
+        const rows = await sql`select recorded_at, sampled_at, status, solar_power_w, yield_today_wh, battery_voltage,
+                                      battery_charging_current, charge_state, charger_error, rssi, note,
+                                      extract(epoch from (now() - recorded_at)) as age_s
+                               from public.solar_readings order by recorded_at desc limit 1`;
+        const okRows = await sql`select recorded_at, sampled_at, solar_power_w, yield_today_wh, battery_voltage,
+                                        battery_charging_current, charge_state, charger_error,
+                                        extract(epoch from (now() - recorded_at)) as age_s
+                                 from public.solar_readings where status = 'ok' order by recorded_at desc limit 1`;
+        if (!rows.length) return json({ latest: null, reading: null }, 200, { "Cache-Control": "no-store" });
+        const l = rows[0];
+        const o = okRows[0];
+        const iso = (d: unknown) => (d ? new Date(d as string).toISOString() : null);
+        return json({
+          serverTime: new Date().toISOString(),
+          latest: { recordedAt: iso(l.recorded_at), status: l.status, ageSeconds: Math.round(Number(l.age_s)), note: l.note },
+          reading: o ? {
+            recordedAt: iso(o.recorded_at),
+            sampledAt: iso(o.sampled_at),
+            ageSeconds: Math.round(Number(o.age_s)),
+            solarPowerW: o.solar_power_w,
+            kw: o.solar_power_w === null ? null : Math.round(o.solar_power_w) / 1000,
+            yieldTodayWh: o.yield_today_wh,
+            todayKwh: o.yield_today_wh === null ? null : Math.round(o.yield_today_wh / 10) / 100,
+            batteryVoltage: o.battery_voltage,
+            batteryChargingCurrent: o.battery_charging_current,
+            chargeState: o.charge_state,
+            chargerError: o.charger_error,
+          } : null,
+        }, 200, { "Cache-Control": "no-store" });
+      } finally {
+        await sql.end({ timeout: 2 });
+      }
+    }
     const date = u.searchParams.get("date") ?? todaySAST();
     let body: unknown;
     if (action === "ping") {
