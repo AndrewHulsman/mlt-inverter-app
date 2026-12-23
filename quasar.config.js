@@ -21,11 +21,11 @@ export default defineConfig(() => {
       config: {
         dark: true,
         brand: {
-          primary: '#e53935',
-          secondary: '#9e9e9e',
-          accent: '#ff5252',
-          dark: '#121212',
-          'dark-page': '#000000',
+          primary: '#38bdf8',
+          secondary: '#1e3a6e',
+          accent: '#22d3ee',
+          dark: '#0d1d3d',
+          'dark-page': '#0a1630',
           positive: '#43a047',
           negative: '#e53935',
           info: '#90caf9',

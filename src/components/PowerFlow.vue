@@ -154,21 +154,21 @@ const wires = computed(() => {
 .flow { position: absolute; inset: 0; }
 .lines { position: absolute; inset: 0; width: 100%; height: 100%; }
 .wire { stroke: var(--mlt-line); stroke-width: 3; }
-.wire.in { stroke-width: 4; stroke: var(--mlt-red); stroke-dasharray: 8 8; animation: flow 0.9s linear infinite; }
+.wire.in { stroke-width: 4; stroke: var(--mlt-flow); stroke-dasharray: 8 8; animation: flow 0.9s linear infinite; }
 @keyframes flow { from { stroke-dashoffset: 16; } to { stroke-dashoffset: 0; } }
 .tile {
   position: absolute; transform: translate(-50%, -50%);
   width: 30%; padding: 8px 5px;
-  background: var(--mlt-tile); border: 1px solid #2c2c2c; border-radius: 14px;
+  background: var(--mlt-tile); border: 1px solid var(--mlt-tile-border); border-radius: 14px;
   display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center;
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.6);
 }
-.tile.center { width: 34%; border-color: #4a1d1c; }
+.tile.center { width: 34%; border-color: var(--mlt-flow); }
 .tile.muted { opacity: 0.62; }
 .val { font-size: clamp(18px, 5.6vw, 28px); font-weight: 600; line-height: 1.15; color: #fff; }
-.unit { font-size: 0.55em; margin-left: 3px; color: #bdbdbd; font-weight: 400; }
-.lbl { font-size: 11px; color: #bdbdbd; text-transform: uppercase; letter-spacing: 0.03em; }
-.sub { font-size: 11px; color: #8a8a8a; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.unit { font-size: 0.55em; margin-left: 3px; color: var(--mlt-dim); font-weight: 400; }
+.lbl { font-size: 11px; color: var(--mlt-dim); text-transform: uppercase; letter-spacing: 0.03em; }
+.sub { font-size: 11px; color: #8ea4c9; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 .sub.wrap { white-space: normal; line-height: 1.25; }
 .sub2 { font-size: 10px; margin-top: 1px; }
 </style>

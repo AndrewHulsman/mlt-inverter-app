@@ -1,5 +1,23 @@
-:root { --mlt-red: #e53935; --mlt-tile: #1c1c1c; --mlt-line: #3a3a3a; }
-body { background: #000; color: #eee; }
-.mlt-card { background: #141414; border: 1px solid #262626; border-radius: 14px; flex-shrink: 0; }
-.text-dim { color: #9e9e9e; }
+/* Deep navy / blue theme. Accent colours that carry meaning (green = healthy
+   battery, amber/red gauge bands, warning/error colours) are kept only where
+   they show a state. */
+:root {
+  --mlt-bg: #0a1630;
+  --mlt-header: #0d1d3d;
+  --mlt-card: #12264a;
+  --mlt-card-border: #213a66;
+  --mlt-tile: #17305a;
+  --mlt-tile-border: #2a4778;
+  --mlt-line: #34558a;
+  --mlt-flow: #38bdf8;
+  --mlt-accent: #38bdf8;
+  --mlt-text: #e8eefb;
+  --mlt-dim: #9fb3d6;
+  --mlt-grid: #26406e;
+}
+body { background: var(--mlt-bg); color: var(--mlt-text); }
+.mlt-card { background: var(--mlt-card); border: 1px solid var(--mlt-card-border); border-radius: 18px; flex-shrink: 0; }
+.text-dim { color: var(--mlt-dim); }
 .mono { font-variant-numeric: tabular-nums; }
+.mlt-dialog { background: var(--mlt-card) !important; border: 1px solid var(--mlt-card-border); border-radius: 16px; }
+.q-field--filled .q-field__control { background: rgba(255, 255, 255, 0.06); }

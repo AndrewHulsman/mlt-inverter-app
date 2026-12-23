@@ -6,11 +6,11 @@
       <text :x="2" y="10" class="txt">{{ maxKw }} kW</text>
       <text :x="W - 2" y="10" class="txt" text-anchor="end">100%</text>
       <polyline v-for="s in kwSeries" :key="s.name" :points="s.points" fill="none" :stroke="s.color" stroke-width="1.4" vector-effect="non-scaling-stroke" />
-      <polyline :points="socPoints" fill="none" stroke="#90caf9" stroke-width="1.4" stroke-dasharray="4 3" vector-effect="non-scaling-stroke" />
+      <polyline :points="socPoints" fill="none" stroke="#a78bfa" stroke-width="1.4" stroke-dasharray="4 3" vector-effect="non-scaling-stroke" />
     </svg>
     <div class="legend row q-gutter-md justify-center">
       <span v-for="s in kwSeries" :key="s.name"><i :style="{ background: s.color }" />{{ s.name }}</span>
-      <span><i style="background: #90caf9" />Battery %</span>
+      <span><i style="background: #a78bfa" />Battery %</span>
     </div>
   </div>
 </template>
@@ -31,17 +31,17 @@ const yk = (v) => (H - PADB) - (Math.max(0, v || 0) / maxKw.value) * (H - PADB -
 const ys = (v) => (H - PADB) - ((v || 0) / 100) * (H - PADB - 14)
 const line = (name, scale) => props.history.rows.map((r) => `${xh(t2h(r[0])).toFixed(1)},${scale(r[col(name)]).toFixed(1)}`).join(' ')
 const kwSeries = computed(() => [
-  { name: 'Load', color: '#e53935', points: line('acLoadP', yk) },
-  { name: 'Grid', color: '#bdbdbd', points: line('acSrcP', yk) },
-  { name: 'Battery kW', color: '#ffb300', points: line('dcBatP', yk) },
+  { name: 'Load', color: '#38bdf8', points: line('acLoadP', yk) },
+  { name: 'Grid', color: '#cbd5e1', points: line('acSrcP', yk) },
+  { name: 'Battery kW', color: '#fbbf24', points: line('dcBatP', yk) },
 ])
 const socPoints = computed(() => line('bms_log_BatSoC', ys))
 </script>
 
 <style scoped>
 .svg { width: 100%; height: 190px; display: block; }
-.grid { stroke: #2a2a2a; stroke-width: 0.5; }
-.txt { fill: #8a8a8a; font-size: 8px; }
-.legend { font-size: 12px; color: #bdbdbd; }
+.grid { stroke: var(--mlt-grid); stroke-width: 0.5; }
+.txt { fill: #8ea4c9; font-size: 8px; }
+.legend { font-size: 12px; color: var(--mlt-dim); }
 .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
 </style>

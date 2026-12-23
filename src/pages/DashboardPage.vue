@@ -1,6 +1,6 @@
 <template>
   <q-page class="q-pa-sm q-gutter-y-sm" style="max-width: 640px; margin: 0 auto">
-    <q-banner v-if="store.liveError" dense rounded class="bg-grey-10 text-white">
+    <q-banner v-if="store.liveError" dense rounded class="mlt-banner text-white">
       <template #avatar><q-icon name="warning" color="warning" /></template>
       {{ store.liveError }}
       <template v-if="store.live"> · showing values from {{ updatedText }}</template>
@@ -36,7 +36,7 @@
         <div class="text-subtitle1 text-weight-bold col">kWh {{ store.energy?.hasSolar ? 'Production' : 'Consumption' }}</div>
         <q-btn-toggle
           v-model="period"
-          dense no-caps unelevated toggle-color="primary" color="grey-10" text-color="grey-5"
+          dense no-caps unelevated toggle-color="primary" toggle-text-color="dark" color="secondary" text-color="grey-5"
           :options="[
             { label: 'Day', value: 'day' },
             { label: 'Week', value: 'week' },
@@ -79,7 +79,7 @@
 
     <!-- token dialog -->
     <q-dialog v-model="showToken" persistent>
-      <q-card dark style="min-width: 300px; background: #141414">
+      <q-card dark class="mlt-dialog" style="min-width: 300px">
         <q-card-section>
           <div class="text-h6">Access token</div>
           <div class="text-caption text-dim">Paste the app access token once. It is stored only on this device.</div>
@@ -88,8 +88,8 @@
           <q-input v-model="tokenInput" dark filled type="password" label="Token" autofocus @keyup.enter="saveToken" />
         </q-card-section>
         <q-card-actions align="right">
-          <q-btn v-if="hasToken" flat label="Cancel" color="grey" @click="closeToken" />
-          <q-btn unelevated label="Save" color="primary" :disable="!tokenInput" @click="saveToken" />
+          <q-btn v-if="hasToken" flat label="Cancel" color="grey-5" @click="closeToken" />
+          <q-btn unelevated label="Save" color="primary" text-color="dark" :disable="!tokenInput" @click="saveToken" />
         </q-card-actions>
       </q-card>
     </q-dialog>
@@ -146,8 +146,8 @@ const stats = computed(() => {
 
 const barSeries = computed(() => {
   const e = store.energy
-  const s = [{ name: 'Load', values: e.loadKwh, color: '#e53935' }]
-  if (e.hasSolar) s.push({ name: 'Solar', values: e.solarKwh, color: '#ffb300' })
+  const s = [{ name: 'Load', values: e.loadKwh, color: '#38bdf8' }]
+  if (e.hasSolar) s.push({ name: 'Solar', values: e.solarKwh, color: '#fbbf24' })
   return s
 })
 
@@ -186,6 +186,7 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
-.stat { background: #1c1c1c; border-radius: 10px; padding: 8px 10px; font-size: 12px; }
+.mlt-banner { background: var(--mlt-tile); }
+.stat { background: var(--mlt-tile); border: 1px solid var(--mlt-tile-border); border-radius: 10px; padding: 8px 10px; font-size: 12px; }
 .stat .text-white { font-size: 15px; margin-top: 2px; }
 </style>

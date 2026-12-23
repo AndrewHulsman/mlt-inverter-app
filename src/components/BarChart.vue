@@ -29,7 +29,7 @@ import { computed } from 'vue'
 
 const props = defineProps({
   labels: { type: Array, default: () => [] },
-  series: { type: Array, default: () => [{ name: '', values: [], color: '#e53935' }] },
+  series: { type: Array, default: () => [{ name: '', values: [], color: '#38bdf8' }] },
 })
 const W = 360, H = 180, PADL = 28, PADB = 16
 const max = computed(() => {
@@ -48,6 +48,6 @@ const showLabel = (i) => n.value <= 12 || i % Math.ceil(n.value / 8) === 0
 <style scoped>
 .chart { width: 100%; }
 .svg { width: 100%; height: 200px; display: block; }
-.grid { stroke: #2a2a2a; stroke-width: 0.5; }
-.ytxt, .xtxt { fill: #8a8a8a; font-size: 8px; }
+.grid { stroke: var(--mlt-grid); stroke-width: 0.5; }
+.ytxt, .xtxt { fill: #8ea4c9; font-size: 8px; }
 </style>
