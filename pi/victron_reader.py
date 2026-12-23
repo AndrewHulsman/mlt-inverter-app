@@ -8,6 +8,11 @@ to the Supabase Edge Function solar-ingest about once a minute.
 If the charger is not heard for SILENT_AFTER seconds (e.g. at night when the
 charger sleeps), a 'silent' row is posted instead. If Bluetooth fails, an
 'error' row is posted. Nothing secret is written to the log.
+
+If the Pi 3 Bluetooth controller itself stops answering, the reader asks the
+root helper /usr/local/sbin/victron-bt-recover to reset Bluetooth, and to
+reboot the Pi if the reset does not help. A charger that is merely quiet does
+not trigger this, because the controller still answers commands.
 """
 import asyncio
 import json
@@ -111,6 +116,87 @@ def hci_rx_events():
         return None
 
 
+RECOVER = "/usr/local/sbin/victron-bt-recover"
+RECOVER_GAP = 120  # seconds between recovery attempts
+
+
+def adapter_responds():
+    """True if hciconfig can talk to the controller.
+
+    This is not enough on its own: a hung controller can still answer hciconfig.
+    """
+    try:
+        import subprocess
+        r = subprocess.run(["hciconfig", "hci0"], capture_output=True, text=True, timeout=8)
+        text = ((r.stdout or "") + (r.stderr or "")).lower()
+        if "timed out" in text:
+            return False
+        return "hci0:" in text
+    except Exception:
+        return False
+
+
+def scan_can_start():
+    """True if Bluetooth will start a scan.
+
+    A hung controller answers hciconfig but refuses a new scan with
+    'Operation already in progress'.
+    """
+    import subprocess
+    try:
+        r = subprocess.run(
+            ["timeout", "12", "bluetoothctl", "--timeout", "5", "scan", "on"],
+            capture_output=True, text=True, timeout=15,
+        )
+        text = ((r.stdout or "") + (r.stderr or "")).lower()
+        if "in progress" in text or "inprogress" in text or "timed out" in text or "failed to start discovery" in text:
+            return False
+        return "discovery started" in text
+    except Exception:
+        return False
+
+
+def recent_controller_timeout(minutes=15):
+    """True if the kernel logged a Bluetooth command timeout recently, this boot."""
+    try:
+        import subprocess
+        r = subprocess.run(
+            ["journalctl", "-k", "-b", "--no-pager", "--since", f"{minutes} min ago"],
+            capture_output=True, text=True, timeout=10,
+        )
+        text = ((r.stdout or "") + (r.stderr or "")).lower()
+        return "hci0" in text and "tx timeout" in text
+    except Exception:
+        return False
+
+
+def controller_hung(scan_error=""):
+    """True when the Bluetooth controller itself is stuck.
+
+    A quiet charger at night does not cause these signs.
+    """
+    err = (scan_error or "").lower()
+    if "in progress" in err or "inprogress" in err:
+        return True
+    if not adapter_responds():
+        return True
+    return recent_controller_timeout()
+
+
+def run_recover(action):
+    """Ask the root helper to reset Bluetooth or reboot. Returns its short reply."""
+    import subprocess
+    try:
+        r = subprocess.run(
+            ["sudo", "-n", RECOVER, action],
+            capture_output=True, text=True, timeout=60,
+        )
+        reply = ((r.stdout or "") + (r.stderr or "")).strip().replace("\n", " ")
+        return f"{action} exit {r.returncode}: {reply}"[:200]
+    except Exception as e:
+        return f"{action} failed: {type(e).__name__}"
+
+
 def boot_time():
     try:
         with open("/proc/uptime") as f:
@@ -139,6 +225,29 @@ def now_iso():
     return datetime.now(timezone.utc).isoformat()
 
 
+last_recover_at = 0.0
+
+
+async def recover_hung_adapter():
+    """Reset Bluetooth, and reboot the Pi if the controller still does not answer."""
+    global last_recover_at
+    now = time.time()
+    if now - last_recover_at < RECOVER_GAP:
+        log.info("recovery skipped, last attempt was %d s ago", int(now - last_recover_at))
+        return
+    last_recover_at = now
+    log.error("Bluetooth controller is not answering; trying a Bluetooth reset")
+    reply = await asyncio.to_thread(run_recover, "reset")
+    log.error("Bluetooth reset result: %s", reply)
+    await asyncio.sleep(5)
+    if scan_can_start():
+        log.info("Bluetooth scan can start again after reset")
+        return
+    log.error("Bluetooth controller still not answering; asking to reboot the Pi")
+    reply = await asyncio.to_thread(run_recover, "reboot")
+    log.error("reboot request result: %s", reply)
+
+
 async def main():
     key = read_secret(KEY_FILE)
     token = read_secret(TOKEN_FILE)
@@ -157,6 +266,8 @@ async def main():
             log.error(msg)
             res = await asyncio.to_thread(post, {"status": "error", "sampled_at": now_iso(), "note": msg}, token)
             log.info("posted error -> %s", res)
+            if controller_hung(msg):
+                await recover_hung_adapter()
             await asyncio.sleep(backoff)
             backoff = min(backoff * 2, 600)
             continue
@@ -218,6 +329,8 @@ async def main():
                 if adapter_stuck:
                     note = "Bluetooth adapter stopped receiving; restarting the Pi (sudo reboot) should fix it"
                     log.error("%s; restarting scan", note)
+                    if controller_hung():
+                        await recover_hung_adapter()
                     # try restarting the scan; harmless if it does not help
                     break
                 if time.monotonic() - started > SCAN_RESTART_EVERY:

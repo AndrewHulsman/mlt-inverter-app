@@ -1,0 +1,67 @@
+#!/bin/bash
+# Root helper for the Victron reader. Installed as /usr/local/sbin/victron-bt-recover.
+# The reader may run only these two actions, via a sudoers rule:
+#   reset   restart Bluetooth and power the adapter off and on
+#   reboot  restart the Pi, at most once every 30 minutes
+set -u
+PATH=/usr/sbin:/usr/bin:/sbin:/bin
+STATE_DIR=/var/lib/victron-bt-recover
+LOG=/var/log/victron-bt-recover.log
+mkdir -p "$STATE_DIR"
+log() { echo "$(date '+%F %T') $*" >> "$LOG"; }
+
+controller_answers() {
+  local out
+  out=$(timeout 8 hciconfig hci0 2>&1) || true
+  if echo "$out" | grep -qi 'timed out'; then
+    return 1
+  fi
+  echo "$out" | grep -q 'hci0:'
+}
+
+case "${1:-}" in
+  reset)
+    log "reset requested"
+    timeout 20 systemctl restart bluetooth >>"$LOG" 2>&1 || log "bluetooth service restart did not finish cleanly"
+    sleep 3
+    if ! controller_answers; then
+      log "controller still not answering, trying power off and on"
+      timeout 12 hciconfig hci0 down >>"$LOG" 2>&1 || true
+      sleep 1
+      timeout 12 hciconfig hci0 up >>"$LOG" 2>&1 || true
+      timeout 12 bluetoothctl power on >>"$LOG" 2>&1 || true
+      sleep 2
+    fi
+    if controller_answers; then
+      log "controller answering after reset"
+      echo ok
+      exit 0
+    fi
+    log "controller still not answering after reset"
+    echo stuck
+    exit 1
+    ;;
+  reboot)
+    now=$(date +%s)
+    last=0
+    if [ -f "$STATE_DIR/last-reboot" ]; then
+      last=$(cat "$STATE_DIR/last-reboot" 2>/dev/null || echo 0)
+    fi
+    case "$last" in
+      ''|*[!0-9]*) last=0 ;;
+    esac
+    if [ $((now - last)) -lt 1800 ]; then
+      log "reboot skipped, last automatic reboot was $((now - last)) s ago"
+      echo cooldown
+      exit 3
+    fi
+    echo "$now" > "$STATE_DIR/last-reboot"
+    log "rebooting the Pi"
+    sync
+    systemctl reboot
+    ;;
+  *)
+    echo "usage: $0 reset|reboot" >&2
+    exit 2
+    ;;
+esac
