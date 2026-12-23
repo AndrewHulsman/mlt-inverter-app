@@ -74,7 +74,7 @@
     </div>
 
     <div class="text-center text-caption text-dim q-pb-md">
-      Data from the MLT portal · {{ store.device?.name || '' }} · UIN {{ store.device?.uin || '…' }}
+      Data from the MLT portal · Andrew Hulsman · UIN {{ store.device?.uin || '…' }}
     </div>
 
     <!-- token dialog -->

@@ -90,7 +90,7 @@
     </div>
 
     <div class="text-center text-caption text-dim q-mt-md q-pb-sm">
-      Data from the MLT portal<template v-if="store.device?.name"> · {{ store.device.name }}</template>
+      Data from the MLT portal · Andrew Hulsman
     </div>
 
     <!-- token dialog -->
