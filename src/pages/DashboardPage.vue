@@ -63,6 +63,23 @@
       </div>
     </div>
 
+    <!-- hourly split of the house consumption into City and Battery (mostly solar); Day view only -->
+    <div class="mlt-card q-pa-sm">
+      <div class="text-subtitle1 text-weight-bold">kWh Consumption by source</div>
+      <template v-if="store.period === 'day'">
+        <div class="text-caption text-dim q-my-xs">
+          {{ store.periodLabel }}
+          <template v-if="split"> · City {{ split.totalCityKwh }} kWh · Battery (mostly solar) {{ split.totalBatteryKwh }} kWh</template>
+        </div>
+        <div style="position: relative; min-height: 200px">
+          <StackedBarChart v-if="split" :labels="split.labels" :series="splitSeries" />
+          <div v-else-if="!store.historyLoading" class="text-dim text-caption q-pa-md">No data for this day.</div>
+          <q-inner-loading :showing="store.historyLoading" color="primary" dark />
+        </div>
+      </template>
+      <div v-else class="text-dim text-caption q-pa-sm">Available for the Day view. Choose Day above to see each hour split into City and Battery (mostly solar).</div>
+    </div>
+
     <!-- power / SoC for the selected day -->
     <div v-if="store.period === 'day'" class="mlt-card q-pa-sm">
       <div class="text-subtitle1 text-weight-bold">Power &amp; battery</div>
@@ -103,6 +120,8 @@ import { captureTokenFromUrl, getToken, setToken } from '@/services/api.js'
 import PowerFlow from '@/components/PowerFlow.vue'
 import BarChart from '@/components/BarChart.vue'
 import LineChart from '@/components/LineChart.vue'
+import StackedBarChart from '@/components/StackedBarChart.vue'
+import { hourlySourceSplit } from '@/services/sourceSplit.js'
 
 const props = defineProps({ tokenDialog: Boolean })
 const emit = defineEmits(['close-token'])
@@ -150,6 +169,17 @@ const barSeries = computed(() => {
   if (e.hasSolar) s.push({ name: 'Solar', values: e.solarKwh, color: '#fbbf24' })
   return s
 })
+
+// history is kept from the previous day while a new day loads; only use it for the selected day
+const split = computed(() => {
+  const h = store.history
+  if (store.period !== 'day' || !h || h.from !== store.anchor) return null
+  return hourlySourceSplit(h)
+})
+const splitSeries = computed(() => split.value ? [
+  { name: 'City', values: split.value.cityKwh, color: '#cbd5e1' },
+  { name: 'Battery (mostly solar)', values: split.value.batteryKwh, color: '#fbbf24' },
+] : [])
 
 let timer = null
 function tick() {
