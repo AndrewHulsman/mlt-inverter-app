@@ -5,6 +5,34 @@ const pad = (n) => String(n).padStart(2, '0')
 const ymd = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
 
 const SOLAR_STALE_MS = 10 * 60 * 1000
+// House Load Meter: a separate running total that starts on 24 Dec 2026 and never resets at year end.
+// It is always derived from the portal's daily load records from METER_START onward (the same on every device).
+// localStorage only caches finished days/months and the last shown total, for speed.
+const METER_START = '2026-12-24'
+const METER_START_MONTH = '2026-12-01'
+const METER_CACHE_KEY = 'mlt_load_meter_since_20261224_v1'
+const LIFETIME_REFRESH_MS = 10 * 60 * 1000
+
+// The inverter and the user are in SAST (UTC+2, no daylight saving), same as the proxy's todaySAST().
+const sastToday = () => new Date(Date.now() + 2 * 3600e3).toISOString().slice(0, 10)
+const addDaysYmd = (s, n) => { const d = new Date(s + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10) }
+const nextMonthStart = (s) => { const d = new Date(s.slice(0, 7) + '-01T00:00:00Z'); d.setUTCMonth(d.getUTCMonth() + 1); return d.toISOString().slice(0, 10) }
+
+function readMeterCache() {
+  try {
+    const p = JSON.parse(localStorage.getItem(METER_CACHE_KEY) || '{}')
+    return {
+      days: p && typeof p.days === 'object' && p.days ? p.days : {},
+      months: p && typeof p.months === 'object' && p.months ? p.months : {},
+      display: p && p.display && Number.isFinite(p.display.totalKwh) ? p.display : null,
+    }
+  } catch {
+    return { days: {}, months: {}, display: null }
+  }
+}
+function writeMeterCache(c) {
+  try { localStorage.setItem(METER_CACHE_KEY, JSON.stringify(c)) } catch {}
+}
 const STAGE_NAMES = { bulk: 'Bulk', absorption: 'Absorption', float: 'Float', off: 'Off', external_control: 'External control', fault: 'Fault' }
 
 // Turns the mlt-proxy solar response into what the Solar tile shows.
@@ -46,6 +74,11 @@ export const useInverterStore = defineStore('inverter', {
     solarRaw: null,
     solarFetchedAt: null,
     solarClock: 0, // bumped on every poll so the getter re-checks staleness
+    // House Load Meter: portal daily load kWh from 24 Dec 2026 (incl. today so far) onward;
+    // keeps accumulating across year ends. See loadLifetimeLoad.
+    lifetimeLoad: null,
+    lifetimeLoadLoading: false,
+    lifetimeLoadError: '',
   }),
 
   getters: {
@@ -109,10 +142,69 @@ export const useInverterStore = defineStore('inverter', {
     },
 
     async loadDevice() {
+      if (this._devicePromise) return this._devicePromise
+      this._devicePromise = (async () => {
+        try {
+          this.device = await api({ action: 'device' })
+        } catch (e) {
+          if (e instanceof AuthError) this.needsToken = true
+        } finally {
+          this._devicePromise = null
+        }
+      })()
+      return this._devicePromise
+    },
+
+    async loadLifetimeLoad({ force = false } = {}) {
+      if (this.lifetimeLoadLoading) return
+      if (!force && this.lifetimeLoad && !this.lifetimeLoad.fromCache && Date.now() - this.lifetimeLoad.updatedAt < LIFETIME_REFRESH_MS) return
+      this.lifetimeLoadLoading = true
+      this.lifetimeLoadError = ''
+      const cache = readMeterCache()
+      // Display cache only: show the last total straight away while the portal figures are fetched.
+      if (!this.lifetimeLoad && cache.display) {
+        this.lifetimeLoad = { totalKwh: cache.display.totalKwh, sinceDate: METER_START, updatedAt: 0, fromCache: true }
+      }
       try {
-        this.device = await api({ action: 'device' })
+        const today = sastToday()
+        // A day is only cached once it is at least two days old, so a late-logged daily row is re-read first.
+        const settledThrough = addDaysYmd(today, -2)
+        const jobs = []
+        if (today >= METER_START) {
+          // Start month (Dec 2026): one day request per day from 24 Dec, so nothing before the start is fetched.
+          const lastStartDay = today < '2026-12-31' ? today : '2026-12-31'
+          for (let d = METER_START; d <= lastStartDay; d = addDaysYmd(d, 1)) jobs.push({ kind: 'day', key: d })
+          // Later months: whole-month daily records (all after the start date).
+          for (let mth = nextMonthStart(METER_START_MONTH); mth <= today; mth = nextMonthStart(mth)) {
+            const end = addDaysYmd(nextMonthStart(mth), -1)
+            jobs.push({ kind: 'month', key: mth, settled: end <= settledThrough })
+          }
+        }
+        const values = await Promise.all(jobs.map(async (j) => {
+          if (j.kind === 'day') {
+            const settled = j.key <= settledThrough
+            if (settled && Number.isFinite(cache.days[j.key])) return cache.days[j.key]
+            const res = await api({ action: 'energy', period: 'day', date: j.key })
+            const kwh = Number(res?.totalLoadKwh)
+            if (!Number.isFinite(kwh)) throw new Error('Missing load total for ' + j.key)
+            if (settled) cache.days[j.key] = kwh
+            return kwh
+          }
+          if (j.settled && Number.isFinite(cache.months[j.key])) return cache.months[j.key]
+          const res = await api({ action: 'energy', period: 'month', date: j.key })
+          const kwh = Number(res?.totalLoadKwh)
+          if (!Number.isFinite(kwh)) throw new Error('Missing load total for ' + j.key.slice(0, 7))
+          if (j.settled) cache.months[j.key] = kwh
+          return kwh
+        }))
+        const total = Math.round(values.reduce((sum, v) => sum + v, 0) * 10) / 10
+        cache.display = { totalKwh: total, savedAt: Date.now() }
+        writeMeterCache(cache)
+        this.lifetimeLoad = { totalKwh: total, sinceDate: METER_START, updatedAt: Date.now(), fromCache: false }
       } catch (e) {
-        if (e instanceof AuthError) this.needsToken = true
+        this.handleError(e, 'lifetimeLoadError')
+      } finally {
+        this.lifetimeLoadLoading = false
       }
     },
 

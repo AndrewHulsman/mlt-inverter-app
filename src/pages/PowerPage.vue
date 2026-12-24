@@ -87,6 +87,21 @@
           {{ online ? 'Online' : 'Offline' }}<template v-if="store.live?.deviceTime"> · {{ store.live.deviceTime }}</template>
         </div>
       </router-link>
+
+      <!-- House Load Meter: separate running total starting 24 Dec 2026; does not reset in 2027 -->
+      <div class="mlt-card gauge-card meter-card">
+        <div class="meter-body">
+          <div class="row items-center no-wrap justify-center meter-row">
+            <q-icon name="electric_meter" color="primary" class="meter-icon" />
+            <div class="meter-value mono">
+              <template v-if="lifetimeTotal !== null">{{ lifetimeTotal }}<span class="pct"> kWh</span></template>
+              <template v-else>—</template>
+            </div>
+          </div>
+        </div>
+        <div class="card-label">House Load Meter</div>
+        <div class="card-sub wrap">{{ meterSub }}</div>
+      </div>
     </div>
 
     <div class="text-center text-caption text-dim q-mt-md q-pb-sm">
@@ -168,6 +183,14 @@ const solarSub = computed(() => {
   return s.message || 'Waiting for Victron reader'
 })
 
+const formatKwh = (v) => Number(v).toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 })
+const lifetimeTotal = computed(() => (store.lifetimeLoad ? formatKwh(store.lifetimeLoad.totalKwh) : null))
+const meterSub = computed(() => {
+  if (store.lifetimeLoad) return 'Running total from 24 Dec 2026 · does not reset'
+  if (store.lifetimeLoadError) return store.lifetimeLoadError
+  return store.lifetimeLoadLoading ? 'Loading…' : 'Connecting…'
+})
+
 const online = computed(() => !!store.lastOk && !store.liveError && Date.now() - store.lastOk.getTime() < 120000)
 const updatedText = computed(() => {
   if (!store.lastOk) return '—'
@@ -197,6 +220,7 @@ function tick() {
   if (document.visibilityState === 'visible') {
     store.loadLive()
     store.loadSolar()
+    store.loadLifetimeLoad()
   }
 }
 function start() {
@@ -204,6 +228,7 @@ function start() {
   store.loadLive()
   store.loadSolar()
   store.loadDevice()
+  store.loadLifetimeLoad()
   clearInterval(timer)
   timer = setInterval(tick, 15000)
 }
@@ -258,6 +283,12 @@ onBeforeUnmount(() => {
 .link-card { text-decoration: none; color: inherit; }
 .link-card:active { background: var(--mlt-tile); }
 .link-text { margin-top: 8px; font-size: 12px; color: var(--mlt-dim); text-align: center; padding: 0 6px; }
+.meter-card { grid-column: 1 / -1; min-height: auto; padding: 18px 16px 16px; }
+.meter-body { display: flex; align-items: center; justify-content: center; width: 100%; padding: 6px 0 2px; }
+.meter-row { gap: 10px; }
+.meter-icon { font-size: clamp(32px, 9vw, 42px); flex-shrink: 0; }
+.meter-value { font-size: clamp(28px, 8.5vw, 44px); font-weight: 300; color: #eef3fd; white-space: nowrap; }
+.card-sub-muted { opacity: 0.78; font-size: 11px; }
 @media (max-width: 340px) {
   .power-grid { gap: 8px; }
   .gauge-card { padding: 14px 4px 12px; }

@@ -48,6 +48,7 @@ function refresh() {
   store.loadLive()
   store.loadSolar()
   store.loadEnergy()
+  store.loadLifetimeLoad({ force: true })
 }
 </script>
 
